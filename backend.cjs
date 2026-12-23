@@ -12,7 +12,11 @@ function createApi(directory, options={}){
  CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY,data TEXT,status TEXT DEFAULT 'new',created TEXT DEFAULT CURRENT_TIMESTAMP);`);
  if (!db.prepare('PRAGMA table_info(inquiries)').all().some(c=>c.name==='owner_id')) db.exec('ALTER TABLE inquiries ADD COLUMN owner_id INTEGER');
  db.exec("CREATE TABLE IF NOT EXISTS activity_log(id INTEGER PRIMARY KEY,actor_id INTEGER NOT NULL,actor_name TEXT NOT NULL,bike_id INTEGER NOT NULL,unit_name TEXT NOT NULL,action TEXT NOT NULL,changes TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
- const setupCode=randomBytes(18).toString('hex'), attempts=new Map();
+ db.exec('CREATE TABLE IF NOT EXISTS account_meta(key TEXT PRIMARY KEY,value TEXT)');
+ const storedSetupCode=db.prepare("SELECT value FROM account_meta WHERE key='setup-code'").get()?.value;
+ const setupCode=storedSetupCode||randomBytes(18).toString('hex');
+ if(!storedSetupCode)db.prepare("INSERT INTO account_meta(key,value) VALUES('setup-code',?)").run(setupCode);
+ const attempts=new Map();
  const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
  const reply=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
  const text=(v,max=500)=>typeof v==='string'?v.trim().slice(0,max):'';
